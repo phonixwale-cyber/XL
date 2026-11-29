@@ -1,0 +1,10 @@
+[
+  {"service": 1, "name": "Instagram Followers [Refill 30D]", "rate": "12.5", "min": "100", "max": "100000", "type": "Default", "category": "Instagram Followers", "refill": true, "cancel": false},
+  {"service": "2", "name": "YouTube Views HQ", "rate": "45.00", "min": 500, "max": "1000000"},
+  {"service": 3, "name": "Instagram Custom Comments", "rate": "300", "min": "10", "max": "1000", "type": "Custom Comments", "category": "Instagram Comments"},
+  {"service": 4, "name": "Telegram Channel Members", "rate": "20", "min": "100", "max": "50000"},
+  {"service": 5, "name": "TikTok Likes", "rate": "8.2", "min": "50", "max": "200000", "refill": "1", "cancel": "0"},
+  {"service": 6, "name": "Spotify Plays", "rate": "33", "min": "1000", "max": "1000000"},
+  {"service": 7, "name": "Mystery service", "rate": "1", "min": "1", "max": "10"},
+  {"service": 999, "name": "Broken row", "rate": "", "min": "", "max": ""}
+]

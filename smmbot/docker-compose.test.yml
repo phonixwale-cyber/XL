@@ -1,0 +1,41 @@
+# Runs lint, type checks and the full test suite in containers: `make test`
+name: smmbot-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: smm_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smm_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./docker/test-initdb.sql:/docker-entrypoint-initdb.d/test-initdb.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      target: test
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres@postgres:5432/smm_test
+      TEST_MIGRATION_DATABASE_URL: postgresql+asyncpg://postgres@postgres:5432/smm_migr
+      TEST_REDIS_URL: redis://redis:6379/15
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "ruff check . && mypy app scripts && pytest --cov=app --cov-report=term"]

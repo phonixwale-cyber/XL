@@ -1,0 +1,64 @@
+[project]
+name = "smmbot"
+version = "1.0.0"
+description = "White-label SMM panel Telegram bot (smmfree.com reseller) with non-custodial crypto deposits"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["app/db/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "C4", "PIE", "RET"]
+ignore = [
+    "S101",    # assert is fine in tests
+    "RUF001", "RUF002", "RUF003",  # emoji / unicode in texts are intentional
+    "S311",    # random is fine for non-crypto choices (cent offsets use secrets anyway)
+    "RET504",
+    "B008",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/bot/texts/*.py" = ["E501"]
+"tests/**" = ["S105", "S106", "S108", "ASYNC109", "ASYNC110", "ASYNC230", "B017"]
+"scripts/**" = ["T201", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+plugins = ["pydantic.mypy"]
+exclude = ["app/db/alembic/versions/"]
+
+[[tool.mypy.overrides]]
+module = ["qrcode", "qrcode.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "scripts.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+addopts = "-p no:aiogram -q"
+filterwarnings = ["ignore::DeprecationWarning:aiogram.*"]
+
+[tool.coverage.run]
+source = ["app"]
+concurrency = ["greenlet", "thread"]
+omit = ["app/db/alembic/*"]
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true

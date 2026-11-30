@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import logging
 import traceback
 
@@ -49,16 +48,13 @@ async def on_error(event: ErrorEvent, ctx: AppContext) -> bool:
         redacted = redacted.replace(secret, "***")
     try:
         if await ctx.redis.set("errlog:throttle", b"1", nx=True, ex=60):
-            await ctx.notifier.to_log(
-                f"🐞 <b>Error</b> in update {update.update_id}\n<pre>{html.escape(redacted)}</pre>"
-            )
+            await ctx.notifier.to_log(t("alert_error", update_id=update.update_id, trace=redacted))
         count = await ctx.redis.incr("errlog:count")
         if count == 1:
             await ctx.redis.expire("errlog:count", ERROR_SPIKE_WINDOW)
         if count == ERROR_SPIKE_THRESHOLD:
             await ctx.notifier.to_owners(
-                f"🚨 <b>Error spike</b>: {count} errors in the last {ERROR_SPIKE_WINDOW // 60} minutes. "
-                "Check the logs.",
+                t("alert_error_spike", count=count, minutes=ERROR_SPIKE_WINDOW // 60),
                 key="error_spike",
                 cooldown=3600,
             )
@@ -66,9 +62,9 @@ async def on_error(event: ErrorEvent, ctx: AppContext) -> bool:
         log.exception("Could not report error")
     try:
         if update.callback_query is not None:
-            await update.callback_query.answer(t("error_generic")[:190], show_alert=True)
+            await ctx.bot.answer_callback_query(update.callback_query.id, t("error_generic")[:190], show_alert=True)
         elif update.message is not None:
-            await update.message.answer(t("error_generic"))
+            await ctx.bot.send_message(update.message.chat.id, t("error_generic"))
     except Exception:
         log.debug("Could not send error reply")
     return True

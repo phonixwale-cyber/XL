@@ -11,12 +11,14 @@ import httpx
 from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.fsm.storage.redis import RedisStorage
+from aiogram.types import BotFullInfo
 from redis.asyncio import Redis
 
 from app.bot.commands import set_default_commands, set_staff_commands
 from app.bot.setup import build_dispatcher
+from app.bot.texts import t
 from app.config import Settings, load_settings
 from app.context import AppContext
 from app.db.session import create_engine, create_sessionmaker, ping_db
@@ -31,7 +33,6 @@ from app.provider.client import ProviderApiError, ProviderError, ProviderErrorCo
 from app.services.fx import CryptoPriceService, FxService, FxUnavailableError
 from app.services.settings import SettingsService
 from app.services.users import UserService
-from app.utils.text import esc
 from app.workers.base import Worker
 from app.workers.fx_updater import FxUpdaterWorker
 from app.workers.misc import BroadcastWorker, DailyReportWorker, HeartbeatWorker, TicketAutoCloseWorker
@@ -79,52 +80,71 @@ async def check_networks(ctx: AppContext) -> list[str]:
         except NetworkConfigError as exc:
             log.error("%s disabled: %s", name, exc)
             ctx.networks.pop(name)
-            lines.append(f"❌ {network.label}: disabled — {esc(str(exc))}")
+            lines.append(t("boot_net_disabled", network=network.label, error=str(exc)))
             continue
         except Exception as exc:
             ctx.network_issues[name] = f"check failed: {type(exc).__name__}"
-            lines.append(f"⚠️ {network.label}: paused until reachable ({esc(str(exc)[:120])})")
+            lines.append(t("boot_net_paused", network=network.label, error=str(exc)[:120]))
             continue
-        lines.append(f"✅ {network.label}")
+        lines.append(t("boot_net_ok", network=network.label))
     for name in ("trc20", "bep20", "ton"):
         if name not in ctx.networks and not any(name in line for line in lines):
-            lines.append(f"➖ {name.upper()}: not configured")
+            lines.append(t("boot_net_missing", network=name.upper()))
     return lines
 
 
 async def self_check(ctx: AppContext) -> str:
-    lines = ["🤖 <b>Bot started</b>", f"Bot: @{esc(ctx.bot_username)}", "✅ Database", "✅ Redis"]
+    lines = [t("boot_title", username=ctx.bot_username)]
     if ctx.provider.configured:
         try:
             balance = await ctx.provider.balance()
-            lines.append(f"✅ smmfree balance: {balance.balance} {esc(balance.currency or '')}")
+            lines.append(t("boot_provider_ok", balance=str(balance.balance), currency=balance.currency or ""))
         except ProviderApiError as exc:
-            lines.append(f"❌ smmfree: {esc(exc.message)}")
+            lines.append(t("boot_provider_error", error=exc.message))
             if exc.code == ProviderErrorCode.INVALID_KEY:
                 async with ctx.sessionmaker() as session:
                     await SettingsService(session, ctx.config).pause_ordering(PAUSE_KEY)
                     await session.commit()
-                lines.append("⏸ Ordering paused (deposits and support still work)")
+                lines.append(t("boot_ordering_paused_key"))
         except ProviderError as exc:
-            lines.append(f"⚠️ smmfree unreachable: {esc(str(exc)[:120])}")
+            lines.append(t("boot_provider_unreachable", error=str(exc)[:120]))
     else:
-        lines.append("⚠️ SMMFREE_API_KEY not set — ordering unavailable")
+        lines.append(t("boot_provider_missing"))
     lines.extend(await check_networks(ctx))
     async with ctx.sessionmaker() as session:
         try:
             if await ctx.fx.is_stale(session):
                 await ctx.fx.update(session)
                 await session.commit()
-            lines.append(f"✅ USD/INR rate: {await ctx.fx.usd_inr(session)}")
+            lines.append(t("boot_fx_ok", rate=str(await ctx.fx.usd_inr(session))))
         except FxUnavailableError as exc:
             await session.rollback()
-            lines.append(f"⚠️ FX rate unavailable: {esc(str(exc)[:120])} — set a manual rate in /admin → 💹 Pricing")
+            lines.append(t("boot_fx_missing", error=str(exc)[:120]))
         paused, reason = await SettingsService(session, ctx.config).ordering_paused()
         if paused:
-            lines.append(f"⏸ Ordering is paused ({esc(reason or '')})")
+            lines.append(t("boot_ordering_paused", reason=reason or ""))
     if "ton" in ctx.networks and await ctx.prices.try_ton_usd() is None:
-        lines.append("⚠️ TON price unavailable — TON hidden until a price source answers")
+        lines.append(t("boot_ton_price_missing"))
     return "\n".join(lines)
+
+
+async def fetch_me(bot: Bot, attempts: int = 5, delay: float = 5.0) -> BotFullInfo | None:
+    """getMe with retries on network errors; a rejected token fails immediately."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return await bot.get_me()
+        except TelegramUnauthorizedError:
+            log.error("Telegram rejected BOT_TOKEN — check the token from @BotFather")
+            return None
+        except TelegramNetworkError as exc:
+            log.warning("Cannot reach Telegram (attempt %d/%d): %s", attempt, attempts, exc)
+        except TelegramAPIError as exc:
+            log.error("Telegram error on getMe: %s", exc)
+            return None
+        if attempt < attempts:
+            await asyncio.sleep(delay)
+    log.error("Telegram is unreachable; exiting so Docker restarts the bot")
+    return None
 
 
 async def acquire_polling_lock(redis: Redis, token: str, wait: float = 90.0) -> bool:
@@ -208,10 +228,8 @@ async def run() -> int:
         except Exception as exc:
             log.error("Redis unavailable: %s", exc)
             return 1
-        try:
-            me = await bot.get_me()
-        except TelegramAPIError as exc:
-            log.error("Telegram rejected BOT_TOKEN: %s", exc)
+        me = await fetch_me(bot)
+        if me is None:
             return 1
         lock_token = secrets.token_hex(8)
         if not await acquire_polling_lock(redis, lock_token):

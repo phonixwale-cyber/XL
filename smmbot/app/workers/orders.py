@@ -7,6 +7,7 @@ import logging
 from datetime import timedelta
 
 from app.bot.notifications import notify_order_event
+from app.bot.texts import t
 from app.db.models import Order, ShopService
 from app.provider.client import (
     ProviderApiError,
@@ -148,13 +149,7 @@ class OrderSubmitterWorker(Worker):
             await self._fail(order_id, f"Provider: {exc.message}", "unavailable")
             if newly:
                 await ctx.notifier.to_owners(
-                    f"⛔ <b>Ordering paused</b>: smmfree replied <code>{exc.message}</code>.\n"
-                    + (
-                        "Top up your smmfree balance; ordering resumes automatically once the balance is above "
-                        "your low-balance threshold (or resume manually in /admin → ⚙️ Settings)."
-                        if reason == PAUSE_FUNDS
-                        else "Fix SMMFREE_API_KEY in .env and restart the bot, then resume in /admin → ⚙️ Settings."
-                    ),
+                    t("alert_paused_funds" if reason == PAUSE_FUNDS else "alert_paused_key", error=exc.message),
                     key=f"pause:{reason}",
                     cooldown=1800,
                 )
@@ -236,7 +231,7 @@ class ProviderHealthWorker(Worker):
                     await session.commit()
                 if newly:
                     await ctx.notifier.to_owners(
-                        "⛔ <b>smmfree says: Invalid API key.</b> Ordering is paused. Deposits and support still work.",
+                        t("alert_paused_key", error=exc.message),
                         key="pause:provider_key",
                         cooldown=3600,
                     )
@@ -258,10 +253,10 @@ class ProviderHealthWorker(Worker):
                 resumed = True
             await session.commit()
         if resumed:
-            await ctx.notifier.to_owners(f"▶️ Ordering resumed automatically (provider balance ₹{balance.balance}).")
+            await ctx.notifier.to_owners(t("alert_resumed", balance=str(balance.balance)))
         if balance.balance < threshold:
             await ctx.notifier.to_owners(
-                f"💸 <b>Low provider balance</b>: ₹{balance.balance} (threshold ₹{threshold}). Top up on smmfree.",
+                t("alert_low_balance", balance=str(balance.balance), threshold=str(threshold)),
                 key="low_balance",
                 cooldown=6 * 3600,
             )

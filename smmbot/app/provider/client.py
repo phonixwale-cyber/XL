@@ -283,7 +283,8 @@ class SmmFreeClient:
         form = {**{k: str(v) for k, v in data.items()}, "key": self._key}
         try:
             resp = await self._http.post(self.api_url, data=form, timeout=self._timeout)
-        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.ProxyError) as exc:
+            # The request never reached smmfree (proxy CONNECT refusals happen before sending too).
             raise ProviderNotSentError(f"{type(exc).__name__}: connection not established") from exc
         except httpx.UnsupportedProtocol as exc:
             raise ProviderNotSentError("unsupported protocol in SMMFREE_API_URL") from exc

@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.texts import t
+from app.bot.texts import Html, t
 from app.context import AppContext
 from app.db.enums import TransferStatus
 from app.db.models import WatcherState
@@ -18,7 +18,6 @@ from app.payments.invoices import InvoiceService
 from app.payments.matcher import REASON_TEXT
 from app.payments.processor import PaymentProcessor, ProcessOutcome
 from app.utils.money import fmt_crypto, fmt_money
-from app.utils.text import esc
 from app.utils.timeutil import utcnow
 from app.workers.base import Worker
 
@@ -50,9 +49,15 @@ async def notify_outcome(
             )
         await ctx.notifier.to_user(outcome.user_tg_id, text)
         await ctx.notifier.to_log(
-            f"💰 Deposit <b>+{fmt_money(outcome.credited, cur)}</b> · {esc(label)} · "
-            f"{fmt_crypto(transfer.amount)} {network.asset} · user {outcome.user_tg_id}"
-            + (f" · {esc(outcome.invoice_code)}" if outcome.invoice_code else ""),
+            t(
+                "log_deposit",
+                amount=fmt_money(outcome.credited, cur),
+                network=label,
+                crypto=fmt_crypto(transfer.amount),
+                asset=network.asset,
+                tg_id=outcome.user_tg_id,
+                invoice=f" · {outcome.invoice_code}" if outcome.invoice_code else "",
+            ),
             kind="deposits",
         )
         if outcome.referrer_tg_id and outcome.referral_amount > 0:
@@ -66,11 +71,17 @@ async def notify_outcome(
             )
     elif outcome.status == TransferStatus.UNMATCHED:
         reason = REASON_TEXT.get(outcome.reason, str(outcome.reason)) if outcome.reason else "unmatched"
+        comment = Html(t("log_unmatched_comment", comment=transfer.comment)) if transfer.comment else ""
         await ctx.notifier.to_log(
-            f"❓ <b>Unmatched deposit</b> #{outcome.transfer_id}: {fmt_crypto(transfer.amount)} {network.asset} "
-            f"on {esc(label)} — {esc(reason)}"
-            + (f"\nComment: <code>{esc(transfer.comment)}</code>" if transfer.comment else "")
-            + "\nReview it in /admin → 💳 Payments → Unmatched.",
+            t(
+                "log_unmatched",
+                id=outcome.transfer_id,
+                crypto=fmt_crypto(transfer.amount),
+                asset=network.asset,
+                network=label,
+                reason=reason,
+                comment=comment,
+            ),
             kind="deposits",
         )
 
@@ -134,8 +145,7 @@ class PaymentWatcher(Worker):
             await session.commit()
         if should_alert:
             await ctx.notifier.to_owners(
-                f"📡 <b>Payment watcher down</b>: {esc(self.network.label)} has been failing for 15+ minutes.\n"
-                f"Last error: <code>{esc(str(error)[:300])}</code>\nDeposits on this network are delayed (not lost).",
+                t("alert_watcher_down", network=self.network.label, error=str(error)[:300]),
                 key=f"watcher_down:{self.network.name}",
                 cooldown=3600,
             )

@@ -24,6 +24,9 @@ from app.services.support import SupportService, TicketLimitError
 from app.utils.text import truncate
 
 log = logging.getLogger(__name__)
+# Commands and menu buttons register on the first router so they work from ANY FSM state.
+from app.bot.routers.common import router as entry_router  # noqa: E402
+
 router = Router(name="my_orders")
 
 REFRESH_COOLDOWN = 60
@@ -59,8 +62,8 @@ async def orders_list_view(
     return t("orders_title", total=total), kb_rows(rows)
 
 
-@router.message(Command("orders"))
-@router.message(F.text.in_(all_labels("btn_orders")))
+@entry_router.message(Command("orders"))
+@entry_router.message(F.text.in_(all_labels("btn_orders")))
 async def cmd_orders(message: Message, state: FSMContext, ctx: AppContext, session: AsyncSession, user: User) -> None:
     await state.clear()
     text, markup = await orders_list_view(ctx, session, user)
@@ -76,7 +79,7 @@ async def cb_orders(
     await edit_or_send(cb, text, markup)
 
 
-@router.message(Command("order"))
+@entry_router.message(Command("order"))
 async def cmd_order(
     message: Message, command: CommandObject, state: FSMContext, ctx: AppContext, session: AsyncSession, user: User
 ) -> None:

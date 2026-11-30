@@ -63,17 +63,12 @@ async def notify_order_event(ctx: AppContext, event: OrderEvent) -> None:
             balance=fmt_money(user.balance, cur),
         )
     elif event.kind == "uncertain":
-        await ctx.notifier.to_owners(
-            f"🕵️ <b>Order #{order.id} is uncertain</b>\n{esc(event.detail or '')}\n"
-            "The request may have reached smmfree. Check the provider panel, then resolve it in "
-            "/admin → 📦 Orders → ⚠️ Uncertain.",
-        )
-        await ctx.notifier.to_log(f"🕵️ Order #{order.id} marked uncertain: {esc(event.detail or '')}")
+        await ctx.notifier.to_owners(t("alert_uncertain", id=order.id, detail=event.detail or ""))
+        await ctx.notifier.to_log(t("log_uncertain", id=order.id, detail=event.detail or ""))
         return
     elif event.kind == "unknown_stale":
         await ctx.notifier.to_owners(
-            f"❓ <b>Order #{order.id}</b> has had an unknown provider status "
-            f"(<code>{esc(event.detail or '')}</code>) for 3 days. Please check it on smmfree.",
+            t("alert_unknown_status", id=order.id, status=event.detail or ""),
             key=f"unknown:{order.id}",
             cooldown=7 * 86400,
         )

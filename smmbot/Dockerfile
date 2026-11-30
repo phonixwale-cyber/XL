@@ -35,6 +35,10 @@ COPY requirements-dev.txt .
 RUN pip install -r requirements-dev.txt
 COPY --chown=bot:bot tests ./tests
 COPY --chown=bot:bot pyproject.toml ./
+ENV RUFF_CACHE_DIR=/tmp/ruff-cache \
+    MYPY_CACHE_DIR=/tmp/mypy-cache \
+    COVERAGE_FILE=/tmp/.coverage \
+    PYTEST_ADDOPTS="-p no:cacheprovider"
 USER bot
 ENTRYPOINT []
 CMD ["pytest", "--cov=app"]

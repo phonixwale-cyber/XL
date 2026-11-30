@@ -127,11 +127,17 @@ async def create_user(
     role: Role = Role.USER,
     username: str | None = None,
 ) -> User:
+    from sqlalchemy import select
+
     from app.db.enums import LedgerType
     from app.services.wallet import WalletService
 
-    user = User(tg_id=tg_id, username=username or f"user{tg_id}", first_name=f"Name{tg_id}", role=role)
-    session.add(user)
+    user = (await session.execute(select(User).where(User.tg_id == tg_id))).scalar_one_or_none()
+    if user is None:
+        user = User(tg_id=tg_id, username=username or f"user{tg_id}", first_name=f"Name{tg_id}", role=role)
+        session.add(user)
+    else:
+        user.role = role
     await session.flush()
     if Decimal(balance) > 0:
         await WalletService(session).credit(user.id, Decimal(balance), LedgerType.ADMIN_CREDIT, comment="seed")
@@ -156,6 +162,13 @@ async def create_service(
 ) -> ShopService:
     from sqlalchemy import select
 
+    existing = (
+        await session.execute(
+            select(ShopService).join(ProviderService).where(ProviderService.provider_id == provider_id)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
     cat = (
         await session.execute(select(Category).where(Category.platform == platform, Category.name == category))
     ).scalar_one_or_none()
@@ -180,3 +193,93 @@ async def create_service(
     session.add(svc)
     await session.commit()
     return (await session.execute(select(ShopService).where(ShopService.id == svc.id))).scalar_one()
+
+
+# ---------------------------------------------------------------- handler-test fixtures
+from collections.abc import AsyncIterator as _AsyncIterator  # noqa: E402
+
+from aiogram import Dispatcher  # noqa: E402
+from aiogram.fsm.storage.redis import RedisStorage  # noqa: E402
+
+from app.bot.setup import build_dispatcher  # noqa: E402
+from app.context import AppContext  # noqa: E402
+from app.notify import Notifier  # noqa: E402
+from app.payments.bep20 import Bep20Network  # noqa: E402
+from app.payments.ton import TonNetwork  # noqa: E402
+from app.payments.trc20 import Trc20Network  # noqa: E402
+from app.provider.client import SmmFreeClient  # noqa: E402
+from tests.harness import Harness, MockSession, make_bot  # noqa: E402
+
+
+class FixedPrices(CryptoPriceService):
+    """TON/USD fixed at 5 for deterministic tests."""
+
+    def __init__(self, http_client: httpx.AsyncClient, price: Decimal | None = Decimal(5)) -> None:
+        super().__init__(http_client, sources=[])
+        self.price = price
+
+    async def ton_usd(self) -> tuple[Decimal, str]:
+        from app.services.fx import PriceUnavailableError
+
+        if self.price is None:
+            raise PriceUnavailableError("disabled in test")
+        return self.price, "fixed"
+
+
+async def _no_sleep(_: float) -> None:
+    return None
+
+
+@pytest.fixture(scope="session")
+async def storage_redis() -> _AsyncIterator[Redis]:
+    r = Redis.from_url(TEST_REDIS_URL)
+    yield r
+    await r.aclose()
+
+
+@pytest.fixture(scope="session")
+def dispatcher(storage_redis: Redis) -> Dispatcher:
+    return build_dispatcher(RedisStorage(storage_redis), throttle_limit=10_000)
+
+
+def build_networks(config: Settings, client: httpx.AsyncClient) -> dict:
+    return {
+        "trc20": Trc20Network(TRC20_ADDR, "trongrid-key", client, base_url=config.trongrid_api_url, backoff=0),
+        "bep20": Bep20Network(BEP20_ADDR, config.bsc_rpc_urls, client, confirmations=15, backoff=0),
+        "ton": TonNetwork(TON_ADDR, client, api_key="toncenter-key", base_url=config.toncenter_api_url, backoff=0),
+    }
+
+
+@pytest.fixture
+async def ctx(config, sessionmaker, redis, http) -> AppContext:
+    session = MockSession()
+    bot = make_bot(session)
+    notifier = Notifier(bot, config, sessionmaker, redis, group_limit=10_000)
+    provider = SmmFreeClient(config.smmfree_api_url, "test-provider-key", http=http, sleep=_no_sleep, read_retries=1)
+    context = AppContext(
+        config=config,
+        sessionmaker=sessionmaker,
+        redis=redis,
+        http=http,
+        provider=provider,
+        fx=FxService(config, http, sources=[]),
+        prices=FixedPrices(http),
+        bot=bot,
+        notifier=notifier,
+        networks=build_networks(config, http),
+        bot_username="testbot",
+    )
+    return context
+
+
+@pytest.fixture
+async def h(dispatcher: Dispatcher, ctx: AppContext) -> Harness:
+    async with ctx.sessionmaker() as s:
+        await set_fx(s, ctx.config, "80")
+    session = ctx.bot.session
+    assert isinstance(session, MockSession)
+    return Harness(dispatcher, ctx.bot, session, ctx)
+
+
+async def make_staff(session: AsyncSession, tg_id: int, role: Role) -> User:
+    return await create_user(session, tg_id, role=role)

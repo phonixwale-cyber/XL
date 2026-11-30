@@ -587,9 +587,13 @@ async def cb_approve(
     await notify_outcome(ctx, network, transfer, outcome)
     if role == Role.ADMIN:
         await ctx.notifier.to_owners(
-            f"🧾 Admin {esc(user.display_name)} approved a deposit of {money(ctx.config, amount)} "
-            f"for user {owner.tg_id} "
-            f"(ticket #{ticket.id})."
+            t(
+                "alert_admin_approved_deposit",
+                admin=user.display_name,
+                amount=money(ctx.config, amount),
+                tg_id=owner.tg_id,
+                ticket=ticket.id,
+            )
         )
     await edit_or_send(
         cb, t("staff_approved", amount=money(ctx.config, amount)), kb([(t("btn_back"), StTkCb(a="v", id=ticket.id))])

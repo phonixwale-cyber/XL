@@ -44,9 +44,12 @@ def _draft_key(user_id: int, token: str) -> str:
 
 async def _alert_loss(ctx: AppContext, quote: Quote) -> None:
     await ctx.notifier.to_owners(
-        f"🛑 <b>Order blocked: price below cost</b>\nService #{quote.shop_service_id}: charge "
-        f"{money(ctx.config, quote.charge)} ≤ cost {money(ctx.config, quote.cost)}.\n"
-        "Check the margin and the exchange rate in /admin → 💹 Pricing.",
+        t(
+            "alert_loss",
+            service_id=quote.shop_service_id,
+            charge=money(ctx.config, quote.charge),
+            cost=money(ctx.config, quote.cost),
+        ),
         key=f"loss:{quote.shop_service_id}",
         cooldown=1800,
     )
@@ -217,6 +220,8 @@ async def order_confirm(
         ),
     )
     if await SettingsService(session, ctx.config).notify_enabled("orders"):
-        await ctx.notifier.to_log(f"🛒 New order #{order.id} · {money(ctx.config, order.charge)} · user {user.tg_id}")
+        await ctx.notifier.to_log(
+            t("log_new_order", id=order.id, charge=money(ctx.config, order.charge), tg_id=user.tg_id)
+        )
     # Wake the submitter so the order goes out immediately.
     ctx.wake("order_submitter")

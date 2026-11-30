@@ -44,6 +44,9 @@ from app.utils.text import truncate
 from app.utils.timeutil import fmt_age, fmt_dt, utcnow
 
 log = logging.getLogger(__name__)
+# Commands and menu buttons register on the first router so they work from ANY FSM state.
+from app.bot.routers.common import router as entry_router  # noqa: E402
+
 router = Router(name="support_user")
 swipe_router = Router(name="support_user_swipe")
 
@@ -71,8 +74,8 @@ async def support_menu(session: AsyncSession, user: User) -> tuple[str, InlineKe
     )
 
 
-@router.message(Command("support"))
-@router.message(F.text.in_(all_labels("btn_support")))
+@entry_router.message(Command("support"))
+@entry_router.message(F.text.in_(all_labels("btn_support")))
 async def cmd_support(message: Message, state: FSMContext, session: AsyncSession, user: User) -> None:
     await state.clear()
     text, markup = await support_menu(session, user)

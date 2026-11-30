@@ -12,3 +12,6 @@ logs/
 data/
 backups/
 *.log
+dump.rdb
+.env.*
+!.env.example

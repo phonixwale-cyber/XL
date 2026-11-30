@@ -9,6 +9,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.callbacks import CatCb, MenuCb, SvcCb
+
+# Commands and menu buttons register on the first router so they work from ANY FSM state.
+from app.bot.routers.common import router as entry_router
 from app.bot.states import OrderFlow, SearchFlow
 from app.bot.texts import Html, all_labels, t
 from app.bot.utils import answer_cb, btn, edit_or_send, kb, kb_rows, nav_row, paginate, reply
@@ -108,8 +111,8 @@ async def service_card(
     return text, markup
 
 
-@router.message(Command("new", "services"))
-@router.message(F.text.in_(all_labels("btn_new_order")))
+@entry_router.message(Command("new", "services"))
+@entry_router.message(F.text.in_(all_labels("btn_new_order")))
 async def cmd_catalog(message: Message, state: FSMContext, ctx: AppContext, session: AsyncSession) -> None:
     await state.clear()
     text, markup = await platforms_view(ctx, session)

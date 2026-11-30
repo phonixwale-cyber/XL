@@ -92,6 +92,7 @@ async def test_add_order_is_never_retried(http):
         (httpx.ConnectError("refused"), ProviderNotSentError),
         (httpx.ConnectTimeout("t"), ProviderNotSentError),
         (httpx.PoolTimeout("t"), ProviderNotSentError),
+        (httpx.ProxyError("CONNECT refused"), ProviderNotSentError),
         (httpx.ReadTimeout("t"), ProviderMaybeSentError),
         (httpx.WriteTimeout("t"), ProviderMaybeSentError),
         (httpx.RemoteProtocolError("dropped"), ProviderMaybeSentError),

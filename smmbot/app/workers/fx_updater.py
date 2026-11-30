@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from app.bot.texts import t
 from app.services.fx import FxUnavailableError
 from app.services.settings import SettingsService
 from app.utils.timeutil import utcnow
@@ -34,8 +35,7 @@ class FxUpdaterWorker(Worker):
                 log.warning("FX update failed: %s", exc)
                 if await ctx.fx.is_stale(session):
                     await ctx.notifier.to_owners(
-                        "⚠️ <b>Exchange rate problem</b>\nUSD/INR could not be updated and the stored rate is "
-                        "missing or older than 48 hours. Set a manual rate in /admin → 💹 Pricing.",
+                        t("alert_fx_stale"),
                         key="fx_stale",
                         cooldown=6 * 3600,
                     )

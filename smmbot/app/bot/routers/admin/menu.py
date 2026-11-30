@@ -114,7 +114,7 @@ async def cb_dashboard(cb: CallbackQuery, ctx: AppContext, session: AsyncSession
     await edit_or_send(cb, text, kb([(t("btn_refresh"), AdmCb(s="dash", a="r"))], [(t("btn_back"), AdmCb(s="m"))]))
 
 
-@router.callback_query(AdmCb.filter(F.s == "au" & (F.a == "")), flags=ADMIN)
+@router.callback_query(AdmCb.filter((F.s == "au") & (F.a == "")), flags=ADMIN)
 async def cb_audit_log(cb: CallbackQuery, callback_data: AdmCb, ctx: AppContext, session: AsyncSession) -> None:
     await answer_cb(cb)
     service = AuditService(session)
@@ -158,7 +158,7 @@ async def ledger_check_text(ctx: AppContext, session: AsyncSession) -> str:
     return "\n".join(lines)
 
 
-@router.callback_query(AdmCb.filter(F.s == "au" & (F.a == "chk")), flags=ADMIN)
+@router.callback_query(AdmCb.filter((F.s == "au") & (F.a == "chk")), flags=ADMIN)
 async def cb_ledger_check(cb: CallbackQuery, ctx: AppContext, session: AsyncSession) -> None:
     await answer_cb(cb)
     await edit_or_send(cb, await ledger_check_text(ctx, session), kb([(t("btn_back"), AdmCb(s="au"))]))

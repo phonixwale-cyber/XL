@@ -683,4 +683,71 @@ ADMIN_TEXTS: dict[str, str] = {
     ),
 }
 
+ALERT_TEXTS: dict[str, str] = {
+    "alert_error": "🐞 <b>Error</b> in update {update_id}\n<pre>{trace}</pre>",
+    "alert_error_spike": "🚨 <b>Error spike</b>: {count} errors in the last {minutes} minutes. Check the logs.",
+    "alert_loss": (
+        "🛑 <b>Order blocked: price below cost</b>\nService #{service_id}: charge {charge} ≤ cost {cost}.\n"
+        "Check the margin and the exchange rate in /admin → 💹 Pricing."
+    ),
+    "log_new_order": "🛒 New order #{id} · {charge} · user {tg_id}",
+    "alert_admin_approved_deposit": "🧾 Admin {admin} approved a deposit of {amount} for user {tg_id} (ticket #{ticket}).",
+    "alert_uncertain": (
+        "🕵️ <b>Order #{id} is uncertain</b>\n{detail}\nThe request may have reached smmfree. Check the provider "
+        "panel, then resolve it in /admin → 📦 Orders → ⚠️ Uncertain."
+    ),
+    "log_uncertain": "🕵️ Order #{id} marked uncertain: {detail}",
+    "alert_unknown_status": (
+        "❓ <b>Order #{id}</b> has had an unknown provider status (<code>{status}</code>) for 3 days. "
+        "Please check it on smmfree."
+    ),
+    "log_deposit": "💰 Deposit <b>+{amount}</b> · {network} · {crypto} {asset} · user {tg_id}{invoice}",
+    "log_unmatched": (
+        "❓ <b>Unmatched deposit</b> #{id}: {crypto} {asset} on {network} — {reason}{comment}\n"
+        "Review it in /admin → 💳 Payments → Unmatched."
+    ),
+    "log_unmatched_comment": "\nComment: <code>{comment}</code>",
+    "alert_watcher_down": (
+        "📡 <b>Payment watcher down</b>: {network} has been failing for 15+ minutes.\n"
+        "Last error: <code>{error}</code>\nDeposits on this network are delayed (not lost)."
+    ),
+    "alert_fx_stale": (
+        "⚠️ <b>Exchange rate problem</b>\nUSD/INR could not be updated and the stored rate is missing or older "
+        "than 48 hours. Set a manual rate in /admin → 💹 Pricing."
+    ),
+    "alert_paused_funds": (
+        "⛔ <b>Ordering paused</b>: smmfree replied <code>{error}</code>.\nTop up your smmfree balance; ordering "
+        "resumes automatically once the balance is above your low-balance threshold (or resume manually in "
+        "/admin → ⚙️ Settings)."
+    ),
+    "alert_paused_key": (
+        "⛔ <b>Ordering paused</b>: smmfree replied <code>{error}</code>.\nFix SMMFREE_API_KEY in .env and restart "
+        "the bot, then resume in /admin → ⚙️ Settings. Deposits and support still work."
+    ),
+    "alert_resumed": "▶️ Ordering resumed automatically (provider balance ₹{balance}).",
+    "alert_low_balance": "💸 <b>Low provider balance</b>: ₹{balance} (threshold ₹{threshold}). Top up on smmfree.",
+    "log_sync": "🧩 <b>Service sync</b>: {total} services, {created} new, {removed} removed",
+    "log_sync_change": "{arrow} provider #{id}: ₹{old} → ₹{new} /1000",
+    "log_sync_more": "…and {count} more price changes",
+}
+
+BOOT_TEXTS: dict[str, str] = {
+    "boot_title": "🤖 <b>Bot started</b>\nBot: @{username}\n✅ Database\n✅ Redis",
+    "boot_net_ok": "✅ {network}",
+    "boot_net_disabled": "❌ {network}: disabled — {error}",
+    "boot_net_paused": "⚠️ {network}: paused until reachable ({error})",
+    "boot_net_missing": "➖ {network}: not configured",
+    "boot_provider_ok": "✅ smmfree balance: {balance} {currency}",
+    "boot_provider_error": "❌ smmfree: {error}",
+    "boot_ordering_paused_key": "⏸ Ordering paused (deposits and support still work)",
+    "boot_provider_unreachable": "⚠️ smmfree unreachable: {error}",
+    "boot_provider_missing": "⚠️ SMMFREE_API_KEY not set — ordering unavailable",
+    "boot_fx_ok": "✅ USD/INR rate: {rate}",
+    "boot_fx_missing": "⚠️ FX rate unavailable: {error} — set a manual rate in /admin → 💹 Pricing",
+    "boot_ordering_paused": "⏸ Ordering is paused ({reason})",
+    "boot_ton_price_missing": "⚠️ TON price unavailable — TON hidden until a price source answers",
+}
+
 TEXTS.update(ADMIN_TEXTS)
+TEXTS.update(ALERT_TEXTS)
+TEXTS.update(BOOT_TEXTS)

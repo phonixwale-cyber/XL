@@ -31,6 +31,9 @@ from app.utils.text import TG_CAPTION_LIMIT
 from app.utils.timeutil import fmt_dt
 
 log = logging.getLogger(__name__)
+# Commands and menu buttons register on the first router so they work from ANY FSM state.
+from app.bot.routers.common import router as entry_router  # noqa: E402
+
 router = Router(name="deposit")
 
 PRESETS = {"USD": ["5", "10", "25", "50", "100"], "INR": ["500", "1000", "2500", "5000", "10000"]}
@@ -57,8 +60,8 @@ async def deposit_menu(ctx: AppContext, user: User) -> tuple[str, InlineKeyboard
     return t("deposit_choose_network", balance=money(ctx.config, user.balance)), kb(*rows)
 
 
-@router.message(Command("deposit"))
-@router.message(F.text.in_(all_labels("btn_add_funds")))
+@entry_router.message(Command("deposit"))
+@entry_router.message(F.text.in_(all_labels("btn_add_funds")))
 async def cmd_deposit(message: Message, state: FSMContext, ctx: AppContext, user: User) -> None:
     await state.clear()
     text, markup = await deposit_menu(ctx, user)

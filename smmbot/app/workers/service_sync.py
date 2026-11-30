@@ -5,10 +5,10 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 
+from app.bot.texts import t
 from app.context import AppContext
 from app.services.catalog import CatalogService, SyncResult
 from app.services.settings import SettingsService
-from app.utils.text import esc
 from app.utils.timeutil import utcnow
 from app.workers.base import Worker
 
@@ -40,12 +40,12 @@ async def run_service_sync(ctx: AppContext) -> SyncResult:
         len(result.price_changes),
     )
     if result.price_changes or result.removed:
-        lines = [f"🧩 <b>Service sync</b>: {result.total} services, {result.created} new, {result.removed} removed"]
+        lines = [t("log_sync", total=result.total, created=result.created, removed=result.removed)]
         for pid, old, new in result.price_changes[:15]:
             arrow = "🔺" if new > old else "🔻"
-            lines.append(f"{arrow} provider #{pid}: ₹{esc(old)} → ₹{esc(new)} /1000")
+            lines.append(t("log_sync_change", arrow=arrow, id=pid, old=str(old), new=str(new)))
         if len(result.price_changes) > 15:
-            lines.append(f"…and {len(result.price_changes) - 15} more price changes")
+            lines.append(t("log_sync_more", count=len(result.price_changes) - 15))
         await ctx.notifier.to_log("\n".join(lines))
     return result
 

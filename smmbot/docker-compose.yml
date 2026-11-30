@@ -47,7 +47,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      - ./logs:/app/logs
+      - botlogs:/app/logs
       - botdata:/app/data
     healthcheck:
       test: ["CMD", "python", "/app/docker/healthcheck.py"]
@@ -85,3 +85,4 @@ volumes:
   pgdata:
   redisdata:
   botdata:
+  botlogs:
